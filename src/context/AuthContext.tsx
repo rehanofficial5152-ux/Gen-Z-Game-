@@ -17,11 +17,12 @@ import {
 } from '../lib/firebase';
 import {
   claimDailyCoins,
-  claimFreeRefill,
   computeLevel,
   ensureUserDocuments,
   fetchActiveAnnouncements,
   fetchGameConfigs,
+  FREE_COIN_PACKAGE_AMOUNT,
+  grantFreeVirtualCoins,
   settleGameRound,
   STARTER_COINS,
   updatePlayerPreferences,
@@ -75,8 +76,11 @@ interface AuthContextValue {
     avatarColor?: AvatarColor;
     soundEnabled?: boolean;
   }) => Promise<void>;
+  buyCoinsModalOpen: boolean;
+  openBuyCoinsModal: () => void;
+  closeBuyCoinsModal: () => void;
   claimDailyBonus: () => Promise<{ bonus: number; streak: number }>;
-  claimRefill: () => Promise<void>;
+  grantFreeCoins: () => Promise<void>;
   recordRound: (input: RoundSettlementInput) => Promise<number>;
   refreshPublicData: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -101,6 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
+  const [buyCoinsModalOpen, setBuyCoinsModalOpen] = useState(false);
   const [toast, setToast] = useState<AuthContextValue['toast']>(null);
 
   const showToast = useCallback(
@@ -201,6 +206,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthModalOpen(false);
   }, []);
 
+  const openBuyCoinsModal = useCallback(() => {
+    setBuyCoinsModalOpen(true);
+  }, []);
+
+  const closeBuyCoinsModal = useCallback(() => {
+    setBuyCoinsModalOpen(false);
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     const res = await signInWithPopup(auth, googleProvider);
     await syncUserState(res.user);
@@ -284,15 +297,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { bonus: res.bonus, streak: res.streak };
   }, [firebaseUser, isVerified, profile, openAuthModal, showToast]);
 
-  const claimRefill = useCallback(async () => {
+  const grantFreeCoins = useCallback(async () => {
     if (!firebaseUser || !isVerified || !profile) {
-      setGuestCoins(STARTER_COINS);
-      showToast(`Preview balance reset to ${STARTER_COINS.toLocaleString()} coins.`, 'blue');
+      setGuestCoins((prev) => Math.min(10000000, prev + FREE_COIN_PACKAGE_AMOUNT));
+      showToast('Added +100 free virtual coins.', 'gold');
       return;
     }
-    const updated = await claimFreeRefill(firebaseUser.uid, profile);
-    setProfile(updated);
-    showToast('Added +100 free virtual entertainment coins.', 'gold');
+    const previousProfile = profile;
+    const optimisticCoins = Math.min(10000000, profile.coins + FREE_COIN_PACKAGE_AMOUNT);
+    setProfile((prev) => (prev ? { ...prev, coins: optimisticCoins } : prev));
+    try {
+      const updated = await grantFreeVirtualCoins(firebaseUser.uid, previousProfile);
+      setProfile(updated);
+      showToast('Added +100 free virtual coins.', 'gold');
+    } catch (err) {
+      setProfile(previousProfile);
+      throw err;
+    }
   }, [firebaseUser, isVerified, profile, showToast]);
 
   const loginSuperAdmin = useCallback(
@@ -438,8 +459,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         toggleSound,
         updatePreferences,
+        buyCoinsModalOpen,
+        openBuyCoinsModal,
+        closeBuyCoinsModal,
         claimDailyBonus,
-        claimRefill,
+        grantFreeCoins,
         recordRound,
         refreshPublicData,
         refreshProfile,

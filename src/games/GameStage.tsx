@@ -36,7 +36,7 @@ export const GameStage: React.FC<GameStageProps> = ({ game, onBack }) => {
     gameConfigs,
     firebaseUser,
     openAuthModal,
-    claimRefill,
+    openBuyCoinsModal,
   } = useAuth();
   const [showRules, setShowRules] = useState(false);
 
@@ -134,9 +134,13 @@ export const GameStage: React.FC<GameStageProps> = ({ game, onBack }) => {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => (!firebaseUser ? openAuthModal('signin') : activeCoins < minCost ? claimRefill() : undefined)}
+              onClick={() => (activeCoins === 0 ? openBuyCoinsModal() : !firebaseUser ? openAuthModal('signin') : undefined)}
               aria-label={`Virtual coin balance ${activeCoins.toLocaleString()}`}
-              className="min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-[#16112B] border border-amber-400/30 flex items-center gap-1.5 text-amber-300 text-xs sm:text-sm font-semibold whitespace-nowrap"
+              className={`min-h-[36px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap ${
+                activeCoins === 0
+                  ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                  : 'bg-[#16112B] border-amber-400/30 text-amber-300'
+              }`}
             >
               <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
               <span className="font-mono tabular-nums">{activeCoins.toLocaleString()}</span>
@@ -165,18 +169,19 @@ export const GameStage: React.FC<GameStageProps> = ({ game, onBack }) => {
         </div>
       </header>
 
-      {/* Low Balance Quick Refill Strip (only appears when needed) */}
-      {activeCoins < minCost && (
-        <div className="shrink-0 game-safe-x py-1.5 bg-amber-500/15 border-b border-amber-400/25">
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 text-xs">
-            <span className="text-amber-200 truncate">
-              Need at least {minCost} virtual coins to play.
+      {/* Zero Balance BUY COINS Prompt */}
+      {activeCoins === 0 && (
+        <div className="shrink-0 game-safe-x py-2 bg-gradient-to-r from-[#2A190B] via-[#1C1230] to-[#111936] border-b border-amber-400/40">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <span className="text-xs sm:text-sm font-semibold text-amber-100 truncate">
+              You have 0 virtual coins left.
             </span>
             <button
-              onClick={() => claimRefill()}
-              className="min-h-[30px] px-3 rounded-lg bg-amber-400 text-slate-950 font-semibold whitespace-nowrap shrink-0"
+              type="button"
+              onClick={openBuyCoinsModal}
+              className="min-h-[38px] px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
             >
-              Free Refill
+              BUY COINS
             </button>
           </div>
         </div>

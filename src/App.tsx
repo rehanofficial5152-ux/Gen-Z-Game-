@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
+import { BuyCoinsModal } from './components/BuyCoinsModal';
 import { HomeView } from './views/HomeView';
 import { GamesView } from './views/GamesView';
 import { WalletView } from './views/WalletView';
@@ -87,6 +88,7 @@ const AppShell: React.FC = () => {
       )}
 
       <AuthModal />
+      <BuyCoinsModal />
 
       {toast && (
         <div

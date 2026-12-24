@@ -36,8 +36,7 @@ import {
 
 export const STARTER_COINS = 100;
 export const DAILY_BONUS_BASE = 250;
-export const REFILL_THRESHOLD = 25;
-export const REFILL_AMOUNT = 100;
+export const FREE_COIN_PACKAGE_AMOUNT = 100;
 export const SUPER_ADMIN_USERNAME = 'Rehan090';
 export const SUPER_ADMIN_EASYPAISA = '03444953386';
 export const COINS_PER_10_RS = 100;
@@ -249,14 +248,11 @@ export async function claimDailyCoins(
   }
 }
 
-export async function claimFreeRefill(
+export async function grantFreeVirtualCoins(
   uid: string,
   profile: UserProfile
 ): Promise<UserProfile> {
-  if (profile.coins >= REFILL_THRESHOLD) {
-    throw new Error(`Free refill unlocks below ${REFILL_THRESHOLD} coins.`);
-  }
-  const nextCoins = Math.min(10000000, profile.coins + REFILL_AMOUNT);
+  const nextCoins = Math.min(10000000, profile.coins + FREE_COIN_PACKAGE_AMOUNT);
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'users', uid), {
@@ -270,9 +266,9 @@ export async function claimFreeRefill(
     batch.set(doc(collection(db, 'coinTransactions')), {
       userId: uid,
       type: 'refill' as CoinTxType,
-      amount: REFILL_AMOUNT,
+      amount: FREE_COIN_PACKAGE_AMOUNT,
       balanceAfter: nextCoins,
-      note: 'Free entertainment wallet refill',
+      note: 'Free package: +100 virtual coins (non-redeemable)',
       createdBy: uid,
       createdAt: serverTimestamp(),
     });

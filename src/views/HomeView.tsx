@@ -20,6 +20,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
     announcements,
     openAuthModal,
     claimDailyBonus,
+    openBuyCoinsModal,
     showToast,
   } = useAuth();
   const [heroImgError, setHeroImgError] = useState(false);
@@ -50,6 +51,23 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
 
   return (
     <div className="space-y-12 md:space-y-16">
+      {activeCoins === 0 && (
+        <div className="bg-gradient-to-r from-[#26180B] via-[#1B122E] to-[#121630] border border-amber-400/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-sm font-bold text-white">Your virtual coin balance is 0</div>
+            <div className="text-xs text-slate-300">
+              Open the 100 Virtual Coins package to get free entertainment points and keep playing.
+            </div>
+          </div>
+          <button
+            onClick={openBuyCoinsModal}
+            className="min-h-[46px] px-6 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
+          >
+            BUY COINS
+          </button>
+        </div>
+      )}
+
       {/* Live Admin Announcements */}
       {announcements.length > 0 && (
         <div className="bg-[#120F22] border border-purple-500/20 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -267,7 +285,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
           <Gift className="w-5 h-5 text-amber-400" />
           <h3 className="text-base font-semibold text-white">Daily Free Coin Check-Ins</h3>
           <p className="text-sm text-slate-400">
-            Build daily streaks to collect up to 1,000 bonus coins per day, plus automatic free refills whenever your balance dips low.
+            Build daily streaks to collect up to 1,000 bonus coins per day, or open the 100 Virtual Coins package anytime your balance hits zero.
           </p>
         </div>
         <div className="space-y-2">

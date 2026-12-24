@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Coins, Gift, RefreshCw } from 'lucide-react';
+import { Coins, Gift } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchCoinTransactions,
   fetchGameSessions,
   formatCoinRsReference,
-  REFILL_THRESHOLD,
   SUPER_ADMIN_EASYPAISA,
   SUPER_ADMIN_USERNAME,
   todayKey,
@@ -19,8 +18,8 @@ export const WalletView: React.FC = () => {
     profile,
     activeCoins,
     openAuthModal,
+    openBuyCoinsModal,
     claimDailyBonus,
-    claimRefill,
     showToast,
   } = useAuth();
 
@@ -51,7 +50,6 @@ export const WalletView: React.FC = () => {
   }, [loadHistory, profile?.coins]);
 
   const claimedToday = profile?.lastDailyClaimAt === todayKey();
-  const canRefill = !firebaseUser || !isVerified ? true : activeCoins < REFILL_THRESHOLD;
 
   const handleDaily = async () => {
     try {
@@ -59,15 +57,6 @@ export const WalletView: React.FC = () => {
       await loadHistory();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to claim bonus.', 'rose');
-    }
-  };
-
-  const handleRefill = async () => {
-    try {
-      await claimRefill();
-      await loadHistory();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Refill unavailable right now.', 'rose');
     }
   };
 
@@ -135,12 +124,15 @@ export const WalletView: React.FC = () => {
             </button>
           )}
           <button
-            onClick={handleRefill}
-            disabled={!canRefill}
-            className="min-h-[46px] px-4 rounded-xl bg-[#1A1530] hover:bg-[#251E42] border border-white/10 text-slate-200 text-sm font-medium inline-flex items-center gap-2 transition-colors disabled:opacity-40"
+            onClick={openBuyCoinsModal}
+            className={`min-h-[46px] px-5 rounded-xl font-bold text-sm inline-flex items-center gap-2 transition-colors ${
+              activeCoins === 0
+                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg shadow-amber-500/30 ring-2 ring-amber-300/60'
+                : 'bg-[#1A1530] hover:bg-[#251E42] border border-amber-400/30 text-amber-300'
+            }`}
           >
-            <RefreshCw className="w-4 h-4" />
-            {!firebaseUser || !isVerified ? 'Reset Preview' : 'Free Refill'}
+            <Coins className="w-4 h-4" />
+            BUY COINS
           </button>
         </div>
       </div>
@@ -196,7 +188,8 @@ export const WalletView: React.FC = () => {
                       <div className="min-w-0">
                         <div className="font-medium text-white truncate">{tx.note}</div>
                         <div className="text-xs text-slate-400">
-                          {tx.type.replace('_', ' ')} · {formatDate(tx.createdAt)}
+                          {tx.type === 'refill' ? 'Free coins' : tx.type.replace('_', ' ')} ·{' '}
+                          {formatDate(tx.createdAt)}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
