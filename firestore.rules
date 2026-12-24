@@ -1,0 +1,358 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Primitives
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'rehandg090@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'rehandg090@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.avatarColor in ['purple', 'blue', 'gold', 'violet', 'cyan'] &&
+        data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        data.totalGamesPlayed is int && data.totalGamesPlayed >= 0 && data.totalGamesPlayed <= 10000000 &&
+        data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 10000000 &&
+        data.streak is int && data.streak >= 0 && data.streak <= 10000 &&
+        data.soundEnabled is bool &&
+        (!('lastDailyClaimAt' in data) || (data.lastDailyClaimAt is string && data.lastDailyClaimAt.size() <= 20)) &&
+        (!('bestScores' in data) || (data.bestScores is map && data.bestScores.size() <= 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role in ['player', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboard(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.avatarColor in ['purple', 'blue', 'gold', 'violet', 'cyan'] &&
+        data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 10000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidGameConfig(data) {
+      return data.gameId is string && data.gameId.size() >= 2 && data.gameId.size() <= 64 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 48 &&
+        data.category in ['crash', 'cards', 'grid', 'reels', 'arcade'] &&
+        data.enabled is bool &&
+        data.featured is bool &&
+        data.minCost is int && data.minCost >= 5 && data.minCost <= 5000 &&
+        data.maxCost is int && data.maxCost >= data.minCost && data.maxCost <= 50000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGameSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.gameId is string && data.gameId.size() >= 2 && data.gameId.size() <= 64 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.cost is int && data.cost >= 0 && data.cost <= 50000 &&
+        data.reward is int && data.reward >= 0 && data.reward <= 500000 &&
+        (data.multiplier is int || data.multiplier is float) && data.multiplier >= 0 && data.multiplier <= 1000 &&
+        data.outcome in ['win', 'loss', 'push'] &&
+        data.summary is string && data.summary.size() <= 140 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCoinTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.type in ['welcome', 'daily_bonus', 'game_reward', 'game_entry', 'admin_bonus', 'admin_adjust', 'refill'] &&
+        data.amount is int && data.amount >= -500000 && data.amount <= 500000 &&
+        data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 10000000 &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 140 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+        data.body is string && data.body.size() >= 5 && data.body.size() <= 240 &&
+        data.accent in ['purple', 'blue', 'gold'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Connectivity Check Document
+    // ------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ------------------------------------------------------------------
+    // User Gaming Profiles (Zero PII)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) && isVerified() &&
+        isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll([
+          'uid', 'username', 'avatarColor', 'coins', 'xp', 'level',
+          'totalGamesPlayed', 'totalWins', 'streak', 'soundEnabled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'uid', 'username', 'avatarColor', 'coins', 'xp', 'level',
+          'totalGamesPlayed', 'totalWins', 'streak', 'soundEnabled',
+          'lastDailyClaimAt', 'bestScores', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().uid == request.auth.uid &&
+        incoming().coins == 100 &&
+        incoming().xp == 0 &&
+        incoming().level == 1 &&
+        incoming().totalGamesPlayed == 0 &&
+        incoming().totalWins == 0 &&
+        incoming().streak == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'coins', 'username', 'avatarColor', 'streak', 'updatedAt'
+          ])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'avatarColor', 'soundEnabled', 'updatedAt'
+          ])) ||
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'streak', 'lastDailyClaimAt', 'updatedAt'
+            ]) &&
+            incoming().coins >= existing().coins &&
+            (incoming().coins - existing().coins) <= 1500
+          ) ||
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'coins', 'xp', 'level', 'totalGamesPlayed', 'totalWins', 'bestScores', 'updatedAt'
+            ]) &&
+            (incoming().coins - existing().coins) <= 50000 &&
+            (existing().coins - incoming().coins) <= 50000 &&
+            incoming().totalGamesPlayed >= existing().totalGamesPlayed &&
+            incoming().xp >= existing().xp
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated Private PII Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin();
+
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'account' &&
+          isOwner(userId) && isVerified() &&
+          isValidUserPrivate(incoming()) &&
+          incoming().keys().hasAll(['uid', 'email', 'role', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'email', 'role', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().uid == request.auth.uid &&
+          incoming().email == request.auth.token.email &&
+          incoming().role == (isBootstrapAdmin() ? 'admin' : 'player') &&
+          incoming().status == 'active' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'account' &&
+          isAdmin() &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'role', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Public Leaderboard (Zero PII)
+    // ------------------------------------------------------------------
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if resource.data.coins >= 0;
+
+      allow create: if isValidId(userId) && isOwner(userId) && isVerified() &&
+        isValidLeaderboard(incoming()) &&
+        incoming().keys().hasAll(['uid', 'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidLeaderboard(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt'
+          ]) &&
+            (incoming().coins - existing().coins) <= 50000 &&
+            (existing().coins - incoming().coins) <= 50000
+          ) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Trusted Admins Registry
+    // ------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isBootstrapAdmin() &&
+        isValidAdminGrant(incoming()) &&
+        incoming().keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        incoming().grantedAt == request.time;
+      allow delete: if isValidId(userId) && isBootstrapAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Game Config Catalog (Public Read, Admin Write)
+    // ------------------------------------------------------------------
+    match /gameConfigs/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if resource.data.enabled == true || resource.data.enabled == false;
+      allow create: if isValidId(gameId) && isAdmin() &&
+        isValidGameConfig(incoming()) &&
+        incoming().keys().hasAll(['gameId', 'title', 'category', 'enabled', 'featured', 'minCost', 'maxCost', 'updatedAt']) &&
+        incoming().keys().hasOnly(['gameId', 'title', 'category', 'enabled', 'featured', 'minCost', 'maxCost', 'updatedAt']) &&
+        incoming().gameId == gameId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(gameId) && isAdmin() &&
+        isValidGameConfig(incoming()) &&
+        incoming().gameId == existing().gameId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'enabled', 'featured', 'minCost', 'maxCost', 'updatedAt'
+        ]);
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Immutable Game Sessions History
+    // ------------------------------------------------------------------
+    match /gameSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(sessionId) && isVerified() &&
+        isValidGameSession(incoming()) &&
+        incoming().keys().hasAll(['userId', 'gameId', 'cost', 'reward', 'multiplier', 'outcome', 'summary', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'gameId', 'cost', 'reward', 'multiplier', 'outcome', 'summary', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Immutable Virtual Coin Ledger
+    // ------------------------------------------------------------------
+    match /coinTransactions/{txId} {
+      allow get: if isValidId(txId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(txId) && isVerified() &&
+        isValidCoinTransaction(incoming()) &&
+        incoming().keys().hasAll(['userId', 'type', 'amount', 'balanceAfter', 'note', 'createdBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'type', 'amount', 'balanceAfter', 'note', 'createdBy', 'createdAt']) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          (isAdmin() && incoming().type in ['admin_bonus', 'admin_adjust']) ||
+          (incoming().userId == request.auth.uid && incoming().type in ['welcome', 'daily_bonus', 'game_reward', 'game_entry', 'refill'])
+        );
+      allow update: if false;
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Homepage Announcements (Public Active Read, Admin Write)
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['title', 'body', 'accent', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'body', 'accent', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'accent', 'active', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}

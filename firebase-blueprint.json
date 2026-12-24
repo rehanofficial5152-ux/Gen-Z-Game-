@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe gaming profile and virtual coin wallet for a registered player (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Display handle shown in lobby and leaderboards.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "avatarColor": {
+          "type": "string",
+          "description": "Accent color theme for the player avatar.",
+          "enum": ["purple", "blue", "gold", "violet", "cyan"]
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Virtual entertainment coin balance (no real-money value)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total experience points earned from playing games."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Computed player arcade level."
+        },
+        "totalGamesPlayed": {
+          "type": "integer",
+          "description": "Cumulative count of rounds played across all 12 games."
+        },
+        "totalWins": {
+          "type": "integer",
+          "description": "Cumulative count of winning rounds."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Consecutive daily reward claim streak."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Player preference for synthesized Web Audio sound effects."
+        },
+        "lastDailyClaimAt": {
+          "type": "string",
+          "description": "ISO date key (YYYY-MM-DD) of last daily virtual coin claim.",
+          "maxLength": 20
+        },
+        "bestScores": {
+          "type": "object",
+          "description": "Map of gameId to best integer score achieved."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "avatarColor",
+        "coins",
+        "xp",
+        "level",
+        "totalGamesPlayed",
+        "totalWins",
+        "streak",
+        "soundEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserAccountPrivate": {
+      "title": "UserAccountPrivate",
+      "description": "Isolated private account metadata containing PII (email, role, status).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public zero-PII ranking entry synced when a player finishes rounds or claims rewards.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["purple", "blue", "gold", "violet", "cyan"]
+        },
+        "coins": {
+          "type": "integer"
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "totalWins": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "avatarColor", "coins", "xp", "level", "totalWins", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "GameConfig": {
+      "title": "GameConfig",
+      "description": "Administrator-controlled settings for each of the 12 arcade games.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "category": {
+          "type": "string",
+          "enum": ["crash", "cards", "grid", "reels", "arcade"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "minCost": {
+          "type": "integer"
+        },
+        "maxCost": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "title", "category", "enabled", "featured", "minCost", "maxCost", "updatedAt"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Immutable record of a completed virtual entertainment round.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cost": {
+          "type": "integer"
+        },
+        "reward": {
+          "type": "integer"
+        },
+        "multiplier": {
+          "type": "number"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["win", "loss", "push"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "gameId", "cost", "reward", "multiplier", "outcome", "summary", "createdAt"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Immutable virtual coin wallet ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["welcome", "daily_bonus", "game_reward", "game_entry", "admin_bonus", "admin_adjust", "refill"]
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "balanceAfter": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "type", "amount", "balanceAfter", "note", "createdBy", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Homepage announcement managed by administrators.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 240
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["purple", "blue", "gold"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "body", "accent", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe gaming profile and virtual coin balance for each player."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserAccountPrivate" },
+      "description": "Isolated PII document storing email, role, and account status."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard entries containing zero PII."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted administrator grant list."
+    },
+    "/gameConfigs/{gameId}": {
+      "schema": { "$ref": "#/entities/GameConfig" },
+      "description": "Admin-managed configuration for all 12 playable games."
+    },
+    "/gameSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Immutable round history for each player."
+    },
+    "/coinTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/CoinTransaction" },
+      "description": "Immutable virtual coin ledger transactions."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Active announcements published by admins."
+    }
+  }
+}

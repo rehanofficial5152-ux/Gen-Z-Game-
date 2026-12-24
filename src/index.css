@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #07060F;
+    color: #F1F5F9;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #07060F;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.neon-grid-bg {
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(147, 51, 234, 0.14), transparent 45%),
+    radial-gradient(circle at 85% 12%, rgba(56, 189, 248, 0.12), transparent 40%),
+    radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.06), transparent 45%);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes floatSubtle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.animate-pop-in {
+  animation: popIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in, .animate-bounce, .animate-spin {
+    animation: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #07060F;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.5);
+}
+
+@keyframes gameEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.animate-game-enter {
+  animation: gameEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.game-stage-bg {
+  background:
+    radial-gradient(circle at 18% 0%, rgba(147, 51, 234, 0.2), transparent 45%),
+    radial-gradient(circle at 86% 10%, rgba(56, 189, 248, 0.16), transparent 42%),
+    radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08), transparent 48%),
+    #06050D;
+}
+
+.game-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.game-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.game-safe-x {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* Portrait-first compact stack, switches smoothly to side-by-side in desktop OR phone landscape */
+.game-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .game-layout-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: stretch;
+  }
+  .game-layout-grid > :first-child {
+    grid-column: span 7 / span 7;
+  }
+  .game-layout-grid > :last-child {
+    grid-column: span 5 / span 5;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .game-layout-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+  .game-layout-grid > :first-child {
+    grid-column: span 7 / span 7;
+    min-height: 0;
+  }
+  .game-layout-grid > :last-child {
+    grid-column: span 5 / span 5;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-game-enter {
+    animation: none !important;
+  }
+}
+
+

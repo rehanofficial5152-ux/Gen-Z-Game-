@@ -1,0 +1,6 @@
+{
+  "name": "GEN Z GAME",
+  "description": "Premium mobile-first virtual entertainment arcade featuring 12 playable games, virtual coin wallets, leaderboards, user accounts, and an admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
