@@ -34,8 +34,6 @@ export const GameStage: React.FC<GameStageProps> = ({ game, onBack }) => {
     toggleSound,
     recordRound,
     gameConfigs,
-    firebaseUser,
-    openAuthModal,
     openBuyCoinsModal,
   } = useAuth();
   const [showRules, setShowRules] = useState(false);
@@ -134,7 +132,7 @@ export const GameStage: React.FC<GameStageProps> = ({ game, onBack }) => {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => (activeCoins === 0 ? openBuyCoinsModal() : !firebaseUser ? openAuthModal('signin') : undefined)}
+              onClick={() => (activeCoins === 0 ? openBuyCoinsModal() : undefined)}
               aria-label={`Virtual coin balance ${activeCoins.toLocaleString()}`}
               className={`min-h-[36px] px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs sm:text-sm font-semibold whitespace-nowrap ${
                 activeCoins === 0

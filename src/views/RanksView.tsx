@@ -6,7 +6,7 @@ import { AVATAR_GRADIENTS } from '../data/games';
 import { useAuth } from '../context/AuthContext';
 
 export const RanksView: React.FC = () => {
-  const { firebaseUser } = useAuth();
+  const { profile } = useAuth();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,7 +63,7 @@ export const RanksView: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-white/[0.05] text-sm">
                 {entries.map((entry, idx) => {
-                  const isYou = firebaseUser?.uid === entry.uid;
+                  const isYou = profile?.uid === entry.uid;
                   const grad = AVATAR_GRADIENTS[entry.avatarColor] || AVATAR_GRADIENTS.purple;
                   return (
                     <tr

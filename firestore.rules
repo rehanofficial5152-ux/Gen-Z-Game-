@@ -15,7 +15,7 @@ service cloud.firestore {
     }
 
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
     }
 
     function isOwner(userId) {
@@ -35,12 +35,12 @@ service cloud.firestore {
     }
 
     function isBootstrapAdmin() {
-      return isVerified() && request.auth.token.email == 'rehandg090@gmail.com';
+      return isVerified() && request.auth.token.get('email', '') == 'rehandg090@gmail.com';
     }
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'rehandg090@gmail.com' ||
+        request.auth.token.get('email', '') == 'rehandg090@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -60,9 +60,34 @@ service cloud.firestore {
         data.streak is int && data.streak >= 0 && data.streak <= 10000 &&
         data.soundEnabled is bool &&
         (!('lastDailyClaimAt' in data) || (data.lastDailyClaimAt is string && data.lastDailyClaimAt.size() <= 20)) &&
+        (!('lastApprovedRequestId' in data) || (data.lastApprovedRequestId is string && data.lastApprovedRequestId.size() >= 1 && data.lastApprovedRequestId.size() <= 128 && data.lastApprovedRequestId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
         (!('bestScores' in data) || (data.bestScores is map && data.bestScores.size() <= 20)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isAtomicCoinRequestCredit(userId) {
+      let reqId = incoming().lastApprovedRequestId;
+      let txPath = /databases/$(database)/documents/coinTransactions/$('req_' + reqId);
+      let reqPath = /databases/$(database)/documents/coinRequests/$(reqId);
+      return isOwner(userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'coins', 'lastApprovedRequestId', 'updatedAt'
+        ]) &&
+        reqId is string && reqId.size() >= 1 && reqId.size() <= 128 && reqId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        incoming().coins > existing().coins &&
+        (incoming().coins - existing().coins) >= 10 &&
+        (incoming().coins - existing().coins) <= 1000 &&
+        !exists(txPath) &&
+        get(reqPath).data.status == 'pending' &&
+        getAfter(reqPath).data.userId == userId &&
+        getAfter(reqPath).data.status == 'approved' &&
+        getAfter(reqPath).data.approvalMethod == 'password_approval' &&
+        getAfter(reqPath).data.amount == (incoming().coins - existing().coins) &&
+        getAfter(txPath).data.userId == userId &&
+        getAfter(txPath).data.type == 'coin_request' &&
+        getAfter(txPath).data.amount == (incoming().coins - existing().coins) &&
+        getAfter(txPath).data.balanceAfter == incoming().coins;
     }
 
     function isValidUserPrivate(data) {
@@ -115,12 +140,27 @@ service cloud.firestore {
 
     function isValidCoinTransaction(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
-        data.type in ['welcome', 'daily_bonus', 'game_reward', 'game_entry', 'admin_bonus', 'admin_adjust', 'refill'] &&
+        data.type in ['welcome', 'daily_bonus', 'game_reward', 'game_entry', 'admin_bonus', 'admin_adjust', 'refill', 'coin_request'] &&
         data.amount is int && data.amount >= -500000 && data.amount <= 500000 &&
         data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 10000000 &&
         data.note is string && data.note.size() >= 1 && data.note.size() <= 140 &&
         data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.createdAt is timestamp;
+    }
+
+    function isValidCoinRequest(data) {
+      return data.requestId is string && data.requestId.size() >= 1 && data.requestId.size() <= 128 && data.requestId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 32 &&
+        data.amount is int && data.amount >= 10 && data.amount <= 1000 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.approvalMethod in ['none', 'admin_panel', 'password_approval'] &&
+        (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() >= 1 && data.approvedBy.size() <= 128 && data.approvedBy.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        (!('approvalReceipt' in data) || (data.approvalReceipt is string && data.approvalReceipt.size() >= 16 && data.approvalReceipt.size() <= 128 && data.approvalReceipt.matches('^[a-fA-F0-9]+$'))) &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 140 &&
+        (!('approvedAt' in data) || data.approvedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
     }
 
     function isValidAnnouncement(data) {
@@ -146,7 +186,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
 
-      allow create: if isValidId(userId) && isOwner(userId) && isVerified() &&
+      allow create: if isValidId(userId) && isOwner(userId) && isSignedIn() &&
         isValidUserProfile(incoming()) &&
         incoming().keys().hasAll([
           'uid', 'username', 'avatarColor', 'coins', 'xp', 'level',
@@ -159,7 +199,7 @@ service cloud.firestore {
           'lastDailyClaimAt', 'bestScores', 'createdAt', 'updatedAt'
         ]) &&
         incoming().uid == request.auth.uid &&
-        incoming().coins == 100 &&
+        incoming().coins == 0 &&
         incoming().xp == 0 &&
         incoming().level == 1 &&
         incoming().totalGamesPlayed == 0 &&
@@ -168,7 +208,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
 
-      allow update: if isValidId(userId) && isVerified() &&
+      allow update: if isValidId(userId) && isSignedIn() &&
         isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
@@ -180,13 +220,7 @@ service cloud.firestore {
           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
             'username', 'avatarColor', 'soundEnabled', 'updatedAt'
           ])) ||
-          (isOwner(userId) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'coins', 'streak', 'lastDailyClaimAt', 'updatedAt'
-            ]) &&
-            incoming().coins >= existing().coins &&
-            (incoming().coins - existing().coins) <= 1500
-          ) ||
+          isAtomicCoinRequestCredit(userId) ||
           (isOwner(userId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'coins', 'xp', 'level', 'totalGamesPlayed', 'totalWins', 'bestScores', 'updatedAt'
@@ -206,12 +240,12 @@ service cloud.firestore {
         allow list: if isAdmin();
 
         allow create: if isValidId(userId) && isValidId(docId) && docId == 'account' &&
-          isOwner(userId) && isVerified() &&
+          isOwner(userId) && isSignedIn() &&
           isValidUserPrivate(incoming()) &&
           incoming().keys().hasAll(['uid', 'email', 'role', 'status', 'createdAt', 'updatedAt']) &&
           incoming().keys().hasOnly(['uid', 'email', 'role', 'status', 'createdAt', 'updatedAt']) &&
           incoming().uid == request.auth.uid &&
-          incoming().email == request.auth.token.email &&
+          incoming().email == request.auth.token.get('email', '') &&
           incoming().role == (isBootstrapAdmin() ? 'admin' : 'player') &&
           incoming().status == 'active' &&
           incoming().createdAt == request.time &&
@@ -237,14 +271,18 @@ service cloud.firestore {
       allow get: if isValidId(userId);
       allow list: if resource.data.coins >= 0;
 
-      allow create: if isValidId(userId) && isOwner(userId) && isVerified() &&
+      allow create: if isValidId(userId) && isOwner(userId) && isSignedIn() &&
         isValidLeaderboard(incoming()) &&
         incoming().keys().hasAll(['uid', 'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt']) &&
         incoming().keys().hasOnly(['uid', 'username', 'avatarColor', 'coins', 'xp', 'level', 'totalWins', 'updatedAt']) &&
         incoming().uid == request.auth.uid &&
+        incoming().coins == 0 &&
+        incoming().xp == 0 &&
+        incoming().level == 1 &&
+        incoming().totalWins == 0 &&
         incoming().updatedAt == request.time;
 
-      allow update: if isValidId(userId) && isVerified() &&
+      allow update: if isValidId(userId) && isSignedIn() &&
         isValidLeaderboard(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().updatedAt == request.time &&
@@ -305,7 +343,7 @@ service cloud.firestore {
     match /gameSessions/{sessionId} {
       allow get: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isValidId(sessionId) && isVerified() &&
+      allow create: if isValidId(sessionId) && isSignedIn() &&
         isValidGameSession(incoming()) &&
         incoming().keys().hasAll(['userId', 'gameId', 'cost', 'reward', 'multiplier', 'outcome', 'summary', 'createdAt']) &&
         incoming().keys().hasOnly(['userId', 'gameId', 'cost', 'reward', 'multiplier', 'outcome', 'summary', 'createdAt']) &&
@@ -321,15 +359,24 @@ service cloud.firestore {
     match /coinTransactions/{txId} {
       allow get: if isValidId(txId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isValidId(txId) && isVerified() &&
+      allow create: if isValidId(txId) && isSignedIn() &&
         isValidCoinTransaction(incoming()) &&
         incoming().keys().hasAll(['userId', 'type', 'amount', 'balanceAfter', 'note', 'createdBy', 'createdAt']) &&
         incoming().keys().hasOnly(['userId', 'type', 'amount', 'balanceAfter', 'note', 'createdBy', 'createdAt']) &&
         incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time &&
         (
-          (isAdmin() && incoming().type in ['admin_bonus', 'admin_adjust']) ||
-          (incoming().userId == request.auth.uid && incoming().type in ['welcome', 'daily_bonus', 'game_reward', 'game_entry', 'refill'])
+          (isAdmin() && incoming().type in ['admin_bonus', 'admin_adjust', 'coin_request']) ||
+          (incoming().userId == request.auth.uid && incoming().type in ['game_reward', 'game_entry']) ||
+          (incoming().userId == request.auth.uid && incoming().type == 'coin_request' &&
+            txId.matches('^req_[a-zA-Z0-9_\\-]+$') &&
+            incoming().amount >= 10 && incoming().amount <= 1000 &&
+            incoming().balanceAfter >= incoming().amount &&
+            getAfter(/databases/$(database)/documents/coinRequests/$(txId[4:txId.size()])).data.userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/coinRequests/$(txId[4:txId.size()])).data.amount == incoming().amount &&
+            getAfter(/databases/$(database)/documents/coinRequests/$(txId[4:txId.size()])).data.status == 'approved' &&
+            getAfter(/databases/$(database)/documents/coinRequests/$(txId[4:txId.size()])).data.approvalMethod == 'password_approval' &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.coins == incoming().balanceAfter)
         );
       allow update: if false;
       allow delete: if isValidId(txId) && isAdmin();
@@ -353,6 +400,71 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'accent', 'active', 'updatedAt']);
       allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Coin Authorization Requests (Atomic Single-Approval Enforcement)
+    // ------------------------------------------------------------------
+    match /coinRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(requestId) && isSignedIn() &&
+        isValidCoinRequest(incoming()) &&
+        incoming().keys().hasAll([
+          'requestId', 'userId', 'username', 'amount', 'status',
+          'approvalMethod', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'requestId', 'userId', 'username', 'amount', 'status',
+          'approvalMethod', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().requestId == requestId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().approvalMethod == 'none' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId) && isSignedIn() &&
+        isValidCoinRequest(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().requestId == existing().requestId &&
+        incoming().userId == existing().userId &&
+        incoming().username == existing().username &&
+        incoming().amount == existing().amount &&
+        incoming().note == existing().note &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().approvedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().status in ['approved', 'rejected'] &&
+            incoming().approvalMethod == 'admin_panel' &&
+            incoming().approvedBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'approvalMethod', 'approvedBy', 'approvedAt', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(existing().userId) &&
+            incoming().status == 'approved' &&
+            incoming().approvalMethod == 'password_approval' &&
+            incoming().approvedBy == 'server_auth_password' &&
+            'approvalReceipt' in incoming() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'approvalMethod', 'approvedBy', 'approvalReceipt', 'approvedAt', 'updatedAt'
+            ]) &&
+            !exists(/databases/$(database)/documents/coinTransactions/$('req_' + requestId)) &&
+            getAfter(/databases/$(database)/documents/coinTransactions/$('req_' + requestId)).data.userId == existing().userId &&
+            getAfter(/databases/$(database)/documents/coinTransactions/$('req_' + requestId)).data.amount == existing().amount &&
+            getAfter(/databases/$(database)/documents/coinTransactions/$('req_' + requestId)).data.type == 'coin_request' &&
+            getAfter(/databases/$(database)/documents/coinTransactions/$('req_' + requestId)).data.balanceAfter >= existing().amount
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
     }
   }
 }

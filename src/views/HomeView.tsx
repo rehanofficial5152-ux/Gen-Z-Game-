@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowRight, Gift, ShieldCheck, Trophy } from 'lucide-react';
+import { ArrowRight, Coins, ShieldCheck, Trophy } from 'lucide-react';
 import { GAMES_CATALOG, HERO_BANNER_IMAGE } from '../data/games';
 import { GameDefinition, NavView } from '../types';
 import { GameArtwork } from '../components/GameArtwork';
 import { useAuth } from '../context/AuthContext';
-import { todayKey } from '../lib/db';
 
 interface HomeViewProps {
   onSelectGame: (game: GameDefinition) => void;
@@ -12,19 +11,8 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) => {
-  const {
-    firebaseUser,
-    profile,
-    activeCoins,
-    gameConfigs,
-    announcements,
-    openAuthModal,
-    claimDailyBonus,
-    openBuyCoinsModal,
-    showToast,
-  } = useAuth();
+  const { profile, activeCoins, gameConfigs, announcements, openBuyCoinsModal } = useAuth();
   const [heroImgError, setHeroImgError] = useState(false);
-  const [claiming, setClaiming] = useState(false);
 
   const featuredGames = GAMES_CATALOG.filter((g) => {
     const cfg = gameConfigs[g.id];
@@ -32,22 +20,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
   }).slice(0, 6);
 
   const arcadeGames = GAMES_CATALOG.filter((g) => !featuredGames.some((f) => f.id === g.id));
-  const alreadyClaimedToday = profile?.lastDailyClaimAt === todayKey();
-
-  const handleDailyClaim = async () => {
-    if (!firebaseUser) {
-      openAuthModal('signup');
-      return;
-    }
-    setClaiming(true);
-    try {
-      await claimDailyBonus();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to claim daily bonus.', 'rose');
-    } finally {
-      setClaiming(false);
-    }
-  };
 
   return (
     <div className="space-y-12 md:space-y-16">
@@ -56,7 +28,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
           <div className="space-y-0.5">
             <div className="text-sm font-bold text-white">Your virtual coin balance is 0</div>
             <div className="text-xs text-slate-300">
-              Open the 100 Virtual Coins package to get free entertainment points and keep playing.
+              Send a coin request for admin authorization to add virtual entertainment coins to your wallet.
             </div>
           </div>
           <button
@@ -98,7 +70,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
             Play neon arcade classics with virtual coins.
           </h1>
           <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
-            Built for fast mobile play and desktop focus. Launch Sky Rocket, sweep Star Grid, spin Neon Reels, or challenge the Velvet Blackjack table using free entertainment points.
+            Built for fast mobile play and desktop focus. Launch Sky Rocket, sweep Star Grid, spin Neon Reels, or challenge the Velvet Blackjack table with admin-authorized virtual coins.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
@@ -151,9 +123,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
           <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-amber-300">
             {activeCoins.toLocaleString()}
           </div>
-          <div className="text-xs text-slate-400">
-            {firebaseUser ? 'Your virtual coin balance' : 'Preview coin balance'}
-          </div>
+          <div className="text-xs text-slate-400">Virtual coin balance</div>
         </div>
         <div className="bg-[#110E20] border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-1">
           <div className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-sky-300">
@@ -164,27 +134,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
           </div>
         </div>
         <div className="bg-[#110E20] border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-1 flex flex-col justify-between">
-          <button
-            onClick={handleDailyClaim}
-            disabled={claiming || alreadyClaimedToday}
-            className="text-left group disabled:opacity-60"
-          >
-            <div className="flex items-center gap-2 text-purple-300 font-semibold text-sm">
-              <Gift className="w-4 h-4 shrink-0" />
-              <span>
-                {!firebaseUser
-                  ? 'Join for Bonus'
-                  : alreadyClaimedToday
-                  ? 'Claimed Today'
-                  : 'Claim Daily Coins'}
-              </span>
+          <button onClick={openBuyCoinsModal} className="text-left group">
+            <div className="flex items-center gap-2 text-amber-300 font-semibold text-sm">
+              <Coins className="w-4 h-4 shrink-0" />
+              <span>BUY COINS</span>
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              {!firebaseUser
-                ? 'Save wallet & rank globally'
-                : alreadyClaimedToday
-                ? `Streak: Day ${profile?.streak ?? 1}`
-                : '+250 to +1,000 virtual coins'}
+              Request admin authorization
             </div>
           </button>
         </div>
@@ -282,17 +238,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectGame, onNavigate }) 
           </p>
         </div>
         <div className="space-y-2">
-          <Gift className="w-5 h-5 text-amber-400" />
-          <h3 className="text-base font-semibold text-white">Daily Free Coin Check-Ins</h3>
+          <Coins className="w-5 h-5 text-amber-400" />
+          <h3 className="text-base font-semibold text-white">Admin-Authorized Balances</h3>
           <p className="text-sm text-slate-400">
-            Build daily streaks to collect up to 1,000 bonus coins per day, or open the 100 Virtual Coins package anytime your balance hits zero.
+            New accounts start at 0 virtual coins. Submit a request and wait for Admin Panel or password approval before coins are credited.
           </p>
         </div>
         <div className="space-y-2">
           <Trophy className="w-5 h-5 text-sky-400" />
-          <h3 className="text-base font-semibold text-white">Verified Cloud Leaderboards</h3>
+          <h3 className="text-base font-semibold text-white">Cloud Leaderboards</h3>
           <p className="text-sm text-slate-400">
-            Sign in with Google or email to sync your virtual coin wallet, personal bests, and global rank across every device.
+            Track your virtual coin wallet, personal best scores, and global arcade rank across every device.
           </p>
         </div>
       </section>
